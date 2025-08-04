@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+  // output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  DOCTOR
+  PATIENT
+}
+
+model User {
+  id String @id @default(uuid())
+  name String
+  email String @unique
+  password String
+  role UserRole @default(PATIENT)
+  crm String? @unique
+  birthDate DateTime?
+  phone String? @unique
+  address String?
+  cpf String? @unique
+  isAtention Boolean @default(false)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  prescriptionsAsDoctor Prescription[] @relation("PatientPrescriptions")
+  prescriptionsAsPatient Prescription[] @relation("DoctorPrescriptions")
+  subscription Subscription?
+  quizAnswers Quiz[]
+}
+
+model Product {
+  id String @id @default(uuid())
+  name String
+  description String?
+  tags String[]
+  imageUrl String?
+  stripeProductId String?
+  stripePriceId String?
+  price Float
+  currency String @default("BRL")
+  enhance Boolean @default(false)
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subscriptions Subscription[] @relation("SubscriptionProducts")
+}
+
+model Prescription {
+  id String @id @default(uuid())
+  title String?
+  description String?
+  fileUrl String?
+
+  doctorId String
+  doctor User @relation("PatientPrescriptions", fields: [doctorId], references: [id])
+  patientId String
+  patient User @relation("DoctorPrescriptions", fields: [patientId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum SubscriptionType {
+  QUARTERLY
+  SEMIANUAL
+}
+model Subscription {
+  id String @id @default(uuid())
+  userId String @unique
+  user User @relation(fields: [userId], references: [id])
+  stripeCustomerId String?
+  stripeSubscriptionId String?
+  currentValue Float @default(0)
+  currentCurrency String @default("BRL")
+  currentPeriodStart DateTime?
+  status String?
+  type SubscriptionType @default(QUARTERLY)
+  currentPeriodEnd DateTime?
+  products Product[] @relation("SubscriptionProducts")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// QUIZ
+enum StatusQuiz {
+  ACTIVE
+  INACTIVE
+}
+
+enum ModeQuiz {
+  HAIRLOSS
+  ERECTILEDYSFUNCTION
+}
+
+model Quiz {
+  id         String         @id @default(cuid())
+  status     StatusQuiz
+  mode       ModeQuiz
+  questions  QuizQuestion[]
+  userId     String
+  user       User           @relation(fields: [userId], references: [id])
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+}
+
+model QuizQuestion {
+  id       String        @id @default(cuid())
+  question String
+  quizId   String
+  quiz     Quiz          @relation(fields: [quizId], references: [id])
+  options  QuizOption[]
+}
+
+model QuizOption {
+  id           String         @id @default(cuid())
+  option       String
+  isBlock      Boolean
+  tag          String
+  isAttention  Boolean
+  questionId   String
+  question     QuizQuestion   @relation(fields: [questionId], references: [id])
+}
